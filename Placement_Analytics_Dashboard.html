@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Placement Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a; --surface: #111827; --surface2: #1a2236;
+    --border: rgba(255,255,255,0.07); --text: #f0f4ff; --muted: #8898b0;
+    --accent1: #6c63ff; --accent2: #00c9a7; --accent3: #ff6b6b;
+    --accent4: #ffd166; --accent5: #4ecdc4;
+    --glow1: rgba(108,99,255,0.25); --glow2: rgba(0,201,167,0.2);
+    --radius: 16px; --sidebar: 220px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+
+  /* Sidebar */
+  .sidebar { position:fixed; top:0; left:0; width:var(--sidebar); height:100vh; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:24px 0; z-index:100; transition:transform .3s ease; }
+  .sidebar-logo { padding:0 20px 28px; border-bottom:1px solid var(--border); margin-bottom:16px; }
+  .sidebar-logo .logo-icon { width:36px; height:36px; background:linear-gradient(135deg,var(--accent1),var(--accent2)); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; margin-bottom:8px; }
+  .sidebar-logo h1 { font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:700; color:var(--text); letter-spacing:.5px; text-transform:uppercase; }
+  .sidebar-logo p { font-size:11px; color:var(--muted); }
+  .nav-section { padding:0 12px; margin-bottom:8px; }
+  .nav-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; padding:0 8px; margin-bottom:6px; }
+  .nav-item { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:10px; font-size:13px; font-weight:500; color:var(--muted); cursor:pointer; transition:all .2s ease; margin-bottom:2px; user-select:none; }
+  .nav-item:hover { background:var(--surface2); color:var(--text); }
+  .nav-item.active { background:linear-gradient(135deg,rgba(108,99,255,.15),rgba(0,201,167,.1)); color:var(--accent1); }
+  .nav-item .icon { font-size:16px; width:20px; text-align:center; }
+  .sidebar-footer { margin-top:auto; padding:20px; border-top:1px solid var(--border); }
+  .data-badge { background:rgba(0,201,167,.1); border:1px solid rgba(0,201,167,.3); border-radius:8px; padding:8px 12px; }
+  .data-badge p { font-size:11px; color:var(--accent2); font-weight:600; }
+  .data-badge span { font-size:10px; color:var(--muted); }
+
+  /* Main */
+  .main { margin-left:var(--sidebar); min-height:100vh; display:flex; flex-direction:column; }
+
+  /* Header */
+  .header { padding:20px 28px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:rgba(10,14,26,.8); backdrop-filter:blur(12px); position:sticky; top:0; z-index:50; }
+  .header-left h2 { font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:700; color:var(--text); }
+  .header-left p { font-size:12px; color:var(--muted); margin-top:2px; }
+  .header-right { display:flex; align-items:center; gap:12px; }
+  .filter-chip { display:flex; align-items:center; gap:6px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:6px 14px; font-size:12px; font-weight:500; color:var(--muted); cursor:pointer; transition:all .2s; }
+  .filter-chip:hover { border-color:var(--accent1); color:var(--accent1); }
+  .filter-chip select { background:transparent; border:none; outline:none; color:inherit; font-size:12px; cursor:pointer; font-family:inherit; }
+  .filter-chip select option { background:var(--surface2); }
+  .live-badge { display:flex; align-items:center; gap:6px; background:rgba(0,201,167,.1); border:1px solid rgba(0,201,167,.3); border-radius:8px; padding:6px 14px; font-size:12px; color:var(--accent2); font-weight:600; }
+  .live-dot { width:6px; height:6px; background:var(--accent2); border-radius:50%; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+
+  /* Content */
+  .content { padding:24px 28px; flex:1; }
+
+  /* Pages */
+  .page { display:none; animation:fadeIn .25s ease; }
+  .page.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+  /* KPI */
+  .kpi-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; margin-bottom:24px; }
+  .kpi-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; position:relative; overflow:hidden; transition:transform .2s,box-shadow .2s; cursor:default; }
+  .kpi-card:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+  .kpi-card.c1::before { background:linear-gradient(90deg,var(--accent1),var(--accent2)); }
+  .kpi-card.c2::before { background:linear-gradient(90deg,var(--accent2),var(--accent5)); }
+  .kpi-card.c3::before { background:linear-gradient(90deg,var(--accent4),var(--accent3)); }
+  .kpi-card.c4::before { background:linear-gradient(90deg,var(--accent3),var(--accent1)); }
+  .kpi-card.c5::before { background:linear-gradient(90deg,var(--accent5),var(--accent4)); }
+  .kpi-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-bottom:8px; }
+  .kpi-value { font-family:'Space Grotesk',sans-serif; font-size:28px; font-weight:700; color:var(--text); line-height:1; }
+  .kpi-sub { font-size:11px; color:var(--muted); margin-top:6px; }
+  .kpi-change { display:flex; align-items:center; gap:4px; font-size:11px; margin-top:4px; }
+  .kpi-change.up { color:var(--accent2); }
+  .kpi-change.down { color:var(--accent3); }
+  .kpi-icon { position:absolute; top:16px; right:16px; font-size:22px; opacity:.3; }
+
+  /* Charts */
+  .charts-row { display:grid; gap:16px; margin-bottom:16px; }
+  .row-3 { grid-template-columns:1fr 1fr 1fr; }
+  .row-2 { grid-template-columns:1.6fr 1fr; }
+  .row-2-rev { grid-template-columns:1fr 1.6fr; }
+  .row-full { grid-template-columns:1fr; }
+  .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; position:relative; transition:transform .2s,box-shadow .2s; }
+  .chart-card:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(0,0,0,.25); }
+  .chart-card.glow1 { box-shadow:0 0 0 1px transparent,0 4px 20px var(--glow1); }
+  .chart-card.glow2 { box-shadow:0 0 0 1px transparent,0 4px 20px var(--glow2); }
+  .card-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+  .card-title { font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:600; color:var(--text); }
+  .card-sub { font-size:11px; color:var(--muted); margin-top:3px; }
+  .card-badge { font-size:10px; font-weight:600; padding:3px 8px; border-radius:6px; white-space:nowrap; }
+  .badge-purple { background:rgba(108,99,255,.15); color:var(--accent1); border:1px solid rgba(108,99,255,.3); }
+  .badge-green { background:rgba(0,201,167,.1); color:var(--accent2); border:1px solid rgba(0,201,167,.3); }
+  .badge-red { background:rgba(255,107,107,.1); color:var(--accent3); border:1px solid rgba(255,107,107,.3); }
+  .chart-wrap { position:relative; }
+  .chart-wrap canvas { max-height:220px; }
+  .chart-wrap.tall canvas { max-height:280px; }
+
+  /* Insight bar */
+  .insight-bar { background:linear-gradient(135deg,rgba(108,99,255,.12),rgba(0,201,167,.08)); border:1px solid rgba(108,99,255,.25); border-radius:12px; padding:14px 20px; display:flex; align-items:center; gap:16px; margin-bottom:24px; }
+  .insight-icon { font-size:22px; }
+  .insight-text { font-size:13px; color:var(--text); line-height:1.5; }
+  .insight-text strong { color:var(--accent2); }
+
+  /* Skill bars */
+  .skill-list { display:flex; flex-direction:column; gap:10px; }
+  .skill-row { display:flex; align-items:center; gap:10px; }
+  .skill-name { font-size:12px; color:var(--muted); width:70px; flex-shrink:0; }
+  .skill-bar-wrap { flex:1; background:var(--surface2); border-radius:6px; height:8px; overflow:hidden; }
+  .skill-bar { height:100%; border-radius:6px; transition:width 1s ease; }
+  .skill-bar.positive { background:linear-gradient(90deg,var(--accent2),var(--accent5)); }
+  .skill-bar.neutral { background:var(--muted); opacity:.4; }
+  .skill-delta { font-size:11px; font-weight:600; width:46px; text-align:right; }
+  .skill-delta.up { color:var(--accent2); }
+  .skill-delta.flat { color:var(--muted); }
+
+  /* Branch table */
+  .branch-table { width:100%; border-collapse:collapse; }
+  .branch-table th { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+  .branch-table td { padding:10px 10px; font-size:13px; border-bottom:1px solid rgba(255,255,255,.04); }
+  .branch-table tr:last-child td { border-bottom:none; }
+  .branch-table tr:hover td { background:rgba(255,255,255,.03); }
+  .branch-dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:8px; }
+  .pkg-bar-mini { height:4px; border-radius:4px; display:inline-block; }
+  .rank-badge { background:var(--surface2); border-radius:6px; padding:2px 8px; font-size:10px; color:var(--muted); }
+
+  /* Donut */
+  .donut-wrap { position:relative; }
+  .donut-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; pointer-events:none; }
+  .donut-center .dc-val { font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; color:var(--text); }
+  .donut-center .dc-label { font-size:10px; color:var(--muted); }
+
+  /* Legend */
+  .legend-row { display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); }
+  .legend-dot { width:8px; height:8px; border-radius:2px; flex-shrink:0; }
+
+  /* Page header */
+  .page-title { font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:6px; }
+  .page-subtitle { font-size:13px; color:var(--muted); margin-bottom:24px; }
+
+  /* Students table */
+  .students-table { width:100%; border-collapse:collapse; }
+  .students-table th { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; padding:10px 14px; border-bottom:1px solid var(--border); text-align:left; }
+  .students-table td { padding:12px 14px; font-size:13px; border-bottom:1px solid rgba(255,255,255,.04); }
+  .students-table tr:hover td { background:rgba(255,255,255,.03); cursor:pointer; }
+  .status-badge { display:inline-block; padding:2px 8px; border-radius:6px; font-size:10px; font-weight:600; }
+  .status-placed { background:rgba(0,201,167,.1); color:var(--accent2); border:1px solid rgba(0,201,167,.3); }
+  .status-dream { background:rgba(108,99,255,.15); color:var(--accent1); border:1px solid rgba(108,99,255,.3); }
+  .status-moderate { background:rgba(255,209,102,.1); color:var(--accent4); border:1px solid rgba(255,209,102,.3); }
+
+  /* Findings */
+  .findings-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  .finding-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; }
+  .finding-number { font-family:'Space Grotesk',sans-serif; font-size:36px; font-weight:700; line-height:1; margin-bottom:8px; }
+  .finding-title { font-size:14px; font-weight:600; margin-bottom:6px; }
+  .finding-desc { font-size:12px; color:var(--muted); line-height:1.7; }
+
+  /* Settings */
+  .settings-section { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; margin-bottom:16px; }
+  .settings-title { font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:600; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border); }
+  .setting-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid rgba(255,255,255,.04); }
+  .setting-row:last-child { border-bottom:none; }
+  .setting-label { font-size:13px; }
+  .setting-desc { font-size:11px; color:var(--muted); margin-top:2px; }
+  .toggle { position:relative; width:38px; height:20px; background:var(--surface2); border-radius:10px; cursor:pointer; transition:.2s; border:1px solid var(--border); }
+  .toggle.on { background:var(--accent2); }
+  .toggle::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; background:white; border-radius:50%; transition:.2s; }
+  .toggle.on::after { left:20px; }
+  .btn { display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; border:none; transition:.2s; font-family:'Inter',sans-serif; }
+  .btn-primary { background:var(--accent1); color:white; }
+  .btn-primary:hover { background:#5a52e0; }
+  .btn-outline { background:transparent; color:var(--muted); border:1px solid var(--border); }
+  .btn-outline:hover { border-color:var(--accent1); color:var(--accent1); }
+  .select-input { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; color:var(--text); cursor:pointer; outline:none; font-family:'Inter',sans-serif; }
+
+  /* Search bar */
+  .search-bar { display:flex; align-items:center; gap:10px; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:8px 14px; margin-bottom:16px; }
+  .search-bar input { flex:1; background:transparent; border:none; outline:none; color:var(--text); font-size:13px; font-family:'Inter',sans-serif; }
+  .search-bar input::placeholder { color:var(--muted); }
+
+  /* Stat row */
+  .stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px; text-align:center; }
+  .stat-val { font-family:'Space Grotesk',sans-serif; font-size:24px; font-weight:700; }
+  .stat-lbl { font-size:11px; color:var(--muted); margin-top:4px; }
+
+  /* Hamburger */
+  .hamburger { display:none; position:fixed; top:16px; left:16px; z-index:200; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:8px; cursor:pointer; font-size:18px; }
+  .overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:90; }
+
+  /* Responsive */
+  @media (max-width:1100px) {
+    .kpi-grid { grid-template-columns:repeat(3,1fr); }
+    .row-3 { grid-template-columns:1fr 1fr; }
+    .row-2,.row-2-rev { grid-template-columns:1fr; }
+    .findings-grid { grid-template-columns:1fr; }
+    .stat-row { grid-template-columns:1fr 1fr; }
+  }
+  @media (max-width:768px) {
+    :root { --sidebar:0px; }
+    .sidebar { transform:translateX(-220px); width:220px; }
+    .sidebar.open { transform:translateX(0); }
+    .hamburger { display:flex; align-items:center; }
+    .overlay.show { display:block; }
+    .main { margin-left:0; }
+    .header { padding:14px 16px 14px 56px; }
+    .content { padding:16px; }
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .row-3,.row-2,.row-2-rev { grid-template-columns:1fr; }
+    .kpi-value { font-size:22px; }
+    .findings-grid,.stat-row { grid-template-columns:1fr; }
+  }
+  @media (max-width:420px) {
+    .kpi-grid { grid-template-columns:1fr 1fr; }
+  }
+
+  /* Light theme override (Dark Mode toggle OFF) */
+  body.light {
+    --bg:#f4f6fb; --surface:#ffffff; --surface2:#eef1f8;
+    --border:rgba(15,23,42,0.09); --text:#0f172a; --muted:#5b6478;
+    --glow1:rgba(108,99,255,0.12); --glow2:rgba(0,201,167,0.1);
+  }
+  body.light .header { background:rgba(244,246,251,.85); }
+  body.light .toggle { background:#e2e6ef; }
+  body.light .toggle::after { background:#ffffff; box-shadow:0 1px 3px rgba(0,0,0,.2); }
+
+  /* Compact layout (Compact Layout toggle ON) */
+  body.compact .chart-card,
+  body.compact .kpi-card,
+  body.compact .settings-section,
+  body.compact .finding-card { padding:12px; }
+  body.compact .content { padding:16px 20px; }
+  body.compact .charts-row { gap:10px; margin-bottom:10px; }
+  body.compact .kpi-grid { gap:10px; margin-bottom:14px; }
+
+  /* Branch highlight states */
+  .kpi-card[data-branch] { transition:opacity .25s,box-shadow .25s,transform .25s; }
+  .kpi-card.branch-dim { opacity:.4; transform:scale(.98); }
+  .kpi-card.branch-active { box-shadow:0 0 0 2px var(--accent1),0 10px 26px rgba(108,99,255,.3); }
+  .branch-table tr { transition:opacity .25s; }
+
+  /* Toast notifications */
+  .toast-container { position:fixed; bottom:22px; right:22px; z-index:999; display:flex; flex-direction:column; gap:10px; max-width:300px; }
+  .toast { background:var(--surface2); border:1px solid var(--border); border-left:3px solid var(--accent2); border-radius:10px; padding:12px 16px; font-size:12.5px; font-weight:500; color:var(--text); box-shadow:0 10px 30px rgba(0,0,0,.35); opacity:0; transform:translateX(24px); transition:opacity .25s,transform .25s; }
+  .toast.show { opacity:1; transform:translateX(0); }
+  @media (max-width:768px) { .toast-container { right:12px; bottom:12px; left:12px; max-width:none; } }
+</style>
+</head>
+<body>
+
+<button class="hamburger" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">🎓</div>
+    <h1>PlacementIQ</h1>
+    <p>Analytics Dashboard</p>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Overview</div>
+    <div class="nav-item active" onclick="navigate('dashboard',this)"><span class="icon">📊</span> Dashboard</div>
+    <div class="nav-item" onclick="navigate('students',this)"><span class="icon">🧑‍🎓</span> Students</div>
+    <div class="nav-item" onclick="navigate('branches',this)"><span class="icon">🏢</span> Branches</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Analysis</div>
+    <div class="nav-item" onclick="navigate('skills',this)"><span class="icon">🧠</span> Skills Impact</div>
+    <div class="nav-item" onclick="navigate('cgpa',this)"><span class="icon">📈</span> CGPA Trends</div>
+    <div class="nav-item" onclick="navigate('packages',this)"><span class="icon">💰</span> Package Dist.</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Insights</div>
+    <div class="nav-item" onclick="navigate('findings',this)"><span class="icon">✨</span> Key Findings</div>
+    <div class="nav-item" onclick="navigate('settings',this)"><span class="icon">⚙️</span> Settings</div>
+  </div>
+  <div class="sidebar-footer">
+    <div class="data-badge">
+      <p>✅ Live Dataset</p>
+      <span>2,20,000 records · 2025–26</span>
+    </div>
+  </div>
+</aside>
+
+<!-- Main -->
+<div class="main">
+  <header class="header">
+    <div class="header-left">
+      <h2 id="headerTitle">Placement Analytics</h2>
+      <p id="headerSub">Engineering Placements · 2025–26 Batch · 4 Branches</p>
+    </div>
+    <div class="header-right">
+      <div class="filter-chip">
+        🏗️
+        <select id="branchFilter" onchange="applyFilter()">
+          <option value="all">All Branches</option>
+          <option value="cs">Computer Science</option>
+          <option value="ee">Electrical</option>
+          <option value="me">Mechanical</option>
+          <option value="ce">Civil</option>
+        </select>
+      </div>
+      <div class="live-badge"><div class="live-dot"></div> 2,20,000 Students</div>
+    </div>
+  </header>
+
+  <main class="content">
+
+    <!-- ═══════════════ DASHBOARD PAGE ═══════════════ -->
+    <div class="page active" id="page-dashboard">
+      <div class="kpi-grid">
+        <div class="kpi-card c1"><div class="kpi-icon">👥</div><div class="kpi-label">Total Students</div><div class="kpi-value" id="kpiTotalStudents">2,20,000</div><div class="kpi-sub" id="kpiTotalStudentsSub">Across 4 branches</div><div class="kpi-change up">↑ Full batch coverage</div></div>
+        <div class="kpi-card c2"><div class="kpi-icon">💼</div><div class="kpi-label">Avg Package</div><div class="kpi-value" id="kpiAvgPackage">₹20.3L</div><div class="kpi-sub">Per annum</div><div class="kpi-change up">↑ Median ₹12.5L</div></div>
+        <div class="kpi-card c3"><div class="kpi-icon">🏆</div><div class="kpi-label">Highest Package</div><div class="kpi-value">₹58L</div><div class="kpi-sub">Top offer</div><div class="kpi-change up">↑ Dream placement</div></div>
+        <div class="kpi-card c4"><div class="kpi-icon">📊</div><div class="kpi-label">Above ₹30L</div><div class="kpi-value" id="kpiAbove30">28.4%</div><div class="kpi-sub">High package earners</div><div class="kpi-change up">↑ 62,400 students</div></div>
+        <div class="kpi-card c5"><div class="kpi-icon">🧠</div><div class="kpi-label">ML Advantage</div><div class="kpi-value" id="kpiMlAdvantage">+35%</div><div class="kpi-sub">ML vs Non-ML avg</div><div class="kpi-change up">↑ ₹6L difference</div></div>
+      </div>
+      <div class="insight-bar">
+        <span class="insight-icon">💡</span>
+        <div class="insight-text"><strong>Key Finding:</strong> CGPA is the single biggest placement predictor — students above 5.0 earn <strong>4× more on average</strong> than those below 5.0. Machine Learning knowledge adds <strong>₹6L/year</strong> to packages. Branch choice has minimal impact on salary outcomes.</div>
+      </div>
+      <div class="charts-row row-3">
+        <div class="chart-card glow1">
+          <div class="card-header"><div><div class="card-title">Package Distribution</div><div class="card-sub">Students by salary range (LPA)</div></div><span class="card-badge badge-purple">All Branches</span></div>
+          <div class="chart-wrap"><canvas id="pkgDistChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">CGPA vs Avg Package</div><div class="card-sub">The critical threshold effect</div></div><span class="card-badge badge-red">CGPA &lt; 5 = ₹7.8L avg</span></div>
+          <div class="chart-wrap"><canvas id="cgpaChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Branch Distribution</div><div class="card-sub">Student count by branch</div></div><span class="card-badge badge-green">Balanced</span></div>
+          <div class="chart-wrap donut-wrap" style="height:180px;display:flex;align-items:center;justify-content:center;">
+            <canvas id="branchDonut" style="max-height:180px;max-width:180px;"></canvas>
+            <div class="donut-center"><div class="dc-val">4</div><div class="dc-label">Branches</div></div>
+          </div>
+          <div class="legend-row">
+            <div class="legend-item"><div class="legend-dot" style="background:#6c63ff"></div>CS</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#00c9a7"></div>EE</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ffd166"></div>Mech</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div>Civil</div>
+          </div>
+        </div>
+      </div>
+      <div class="charts-row row-2">
+        <div class="chart-card glow2">
+          <div class="card-header"><div><div class="card-title">Skills Impact on Package</div><div class="card-sub">Avg salary uplift with vs without skill</div></div><span class="card-badge badge-green">ML = biggest boost</span></div>
+          <div class="chart-wrap tall"><canvas id="skillChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Branch Performance</div><div class="card-sub">Avg package by engineering branch</div></div></div>
+          <table class="branch-table">
+            <thead><tr><th>Branch</th><th>Students</th><th>Avg Pkg</th><th>Range</th></tr></thead>
+            <tbody>
+              <tr data-branch="ee"><td><span class="branch-dot" style="background:#00c9a7"></span>Electrical</td><td style="color:var(--muted)">55,438</td><td style="color:var(--accent2);font-weight:600">₹20.4L</td><td><div class="pkg-bar-mini" style="width:85%;background:linear-gradient(90deg,#00c9a7,#4ecdc4)"></div></td></tr>
+              <tr data-branch="me"><td><span class="branch-dot" style="background:#ffd166"></span>Mechanical</td><td style="color:var(--muted)">54,913</td><td style="color:var(--accent4);font-weight:600">₹20.3L</td><td><div class="pkg-bar-mini" style="width:82%;background:linear-gradient(90deg,#ffd166,#f7b731)"></div></td></tr>
+              <tr data-branch="ce"><td><span class="branch-dot" style="background:#ff6b6b"></span>Civil</td><td style="color:var(--muted)">54,726</td><td style="color:var(--accent3);font-weight:600">₹20.3L</td><td><div class="pkg-bar-mini" style="width:81%;background:linear-gradient(90deg,#ff6b6b,#ee5a24)"></div></td></tr>
+              <tr data-branch="cs"><td><span class="branch-dot" style="background:#6c63ff"></span>Computer Sci</td><td style="color:var(--muted)">54,923</td><td style="color:var(--accent1);font-weight:600">₹20.2L</td><td><div class="pkg-bar-mini" style="width:80%;background:linear-gradient(90deg,#6c63ff,#a29bfe)"></div></td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:14px;padding:10px 12px;background:rgba(255,209,102,.07);border:1px solid rgba(255,209,102,.2);border-radius:10px;">
+            <div style="font-size:11px;color:var(--accent4);font-weight:600;">💡 Insight</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Branch averages differ by less than ₹0.2L — skills &amp; CGPA matter far more than branch choice.</div>
+          </div>
+        </div>
+      </div>
+      <div class="charts-row row-3">
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">Skill — Avg Package</div><div class="card-sub">With vs Without each skill</div></div></div><div class="skill-list" id="skillList"></div></div>
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">DSA Practice vs Package</div><div class="card-sub">More practice = better outcomes?</div></div><span class="card-badge badge-purple">5 Buckets</span></div><div class="chart-wrap"><canvas id="dsaChart"></canvas></div></div>
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">Backlogs vs Package</div><div class="card-sub">Number of academic backlogs</div></div><span class="card-badge badge-green">Minimal impact</span></div><div class="chart-wrap"><canvas id="backlogChart"></canvas></div></div>
+      </div>
+      <div class="charts-row row-2-rev">
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">Activities vs Package</div><div class="card-sub">College fest &amp; coding club impact</div></div></div><div class="chart-wrap"><canvas id="activityChart"></canvas></div></div>
+        <div class="chart-card glow1"><div class="card-header"><div><div class="card-title">Package Journey</div><div class="card-sub">Cumulative student placement curve</div></div><span class="card-badge badge-purple">S-Curve</span></div><div class="chart-wrap tall"><canvas id="sCurveChart"></canvas></div></div>
+      </div>
+      <div class="charts-row row-3" style="margin-bottom:0">
+        <div style="background:linear-gradient(135deg,rgba(108,99,255,.12),rgba(108,99,255,.06));border:1px solid rgba(108,99,255,.2);border-radius:var(--radius);padding:18px;"><div style="font-size:20px;margin-bottom:8px">🎯</div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;margin-bottom:6px;color:var(--text)">Top Placement Formula</div><div style="font-size:12px;color:var(--muted);line-height:1.6">CGPA &gt; 5.0 + ML Knowledge = <span style="color:var(--accent1);font-weight:600">₹32L+ avg package</span>. This combo identifies elite placement candidates.</div></div>
+        <div style="background:linear-gradient(135deg,rgba(0,201,167,.1),rgba(0,201,167,.05));border:1px solid rgba(0,201,167,.2);border-radius:var(--radius);padding:18px;"><div style="font-size:20px;margin-bottom:8px">⚠️</div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;margin-bottom:6px;color:var(--text)">CGPA Cliff Effect</div><div style="font-size:12px;color:var(--muted);line-height:1.6">Students below CGPA 5.0 earn <span style="color:var(--accent3);font-weight:600">₹7.8L avg</span> vs ₹32.7L above. A 4× salary gap from academic performance alone.</div></div>
+        <div style="background:linear-gradient(135deg,rgba(255,209,102,.1),rgba(255,209,102,.04));border:1px solid rgba(255,209,102,.2);border-radius:var(--radius);padding:18px;"><div style="font-size:20px;margin-bottom:8px">📉</div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;margin-bottom:6px;color:var(--text)">Skills Myth Busted</div><div style="font-size:12px;color:var(--muted);line-height:1.6">HTML, CSS &amp; number of backlogs show <span style="color:var(--accent4);font-weight:600">near-zero impact</span> on placement package. Focus matters more than breadth.</div></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ STUDENTS PAGE ═══════════════ -->
+    <div class="page" id="page-students">
+      <div class="page-title">🧑‍🎓 Students</div>
+      <div class="page-subtitle">Full student placement roster — 2025–26 batch</div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="stat-val" id="statTotalStudents" style="color:var(--accent2)">2,20,000</div><div class="stat-lbl">Total Students</div></div>
+        <div class="stat-card"><div class="stat-val" id="statAvgPackage" style="color:var(--accent1)">₹20.3L</div><div class="stat-lbl">Average Package</div></div>
+        <div class="stat-card"><div class="stat-val" style="color:var(--accent4)">₹58L</div><div class="stat-lbl">Highest Package</div></div>
+        <div class="stat-card"><div class="stat-val" style="color:var(--accent3)">28.4%</div><div class="stat-lbl">Above ₹30L</div></div>
+      </div>
+      <div class="chart-card" style="margin-bottom:16px">
+        <div class="search-bar"><span>🔍</span><input type="text" placeholder="Search by name, branch, or skill..." id="studentSearch" oninput="filterStudents()"></div>
+        <table class="students-table" id="studentsTable">
+          <thead><tr><th>#</th><th>Student</th><th>Branch</th><th>CGPA</th><th>Skills</th><th>Package</th><th>Status</th></tr></thead>
+          <tbody id="studentsTbody"></tbody>
+        </table>
+        <div style="padding:14px 0 4px;font-size:11px;color:var(--muted);text-align:center" id="studentCount">Showing sample of 20 representative students</div>
+      </div>
+      <div class="charts-row row-2">
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">Package by CGPA Range</div><div class="card-sub">Distribution within student cohort</div></div></div><div class="chart-wrap"><canvas id="studentCgpaChart"></canvas></div></div>
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">Skill Adoption Rate</div><div class="card-sub">% of students with each skill</div></div></div><div class="chart-wrap"><canvas id="skillAdoptionChart"></canvas></div></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ BRANCHES PAGE ═══════════════ -->
+    <div class="page" id="page-branches">
+      <div class="page-title">🏢 Branches</div>
+      <div class="page-subtitle">Comparative analysis across all engineering branches</div>
+      <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi-card c1" data-branch="ee"><div class="kpi-icon">⚡</div><div class="kpi-label">Electrical Engg</div><div class="kpi-value">₹20.4L</div><div class="kpi-sub">55,438 students</div><div class="kpi-change up">↑ Top performer</div></div>
+        <div class="kpi-card c3" data-branch="me"><div class="kpi-icon">⚙️</div><div class="kpi-label">Mechanical Engg</div><div class="kpi-value">₹20.3L</div><div class="kpi-sub">54,913 students</div><div class="kpi-change up">↑ Consistent</div></div>
+        <div class="kpi-card c4" data-branch="ce"><div class="kpi-icon">🏗️</div><div class="kpi-label">Civil Engg</div><div class="kpi-value">₹20.3L</div><div class="kpi-sub">54,726 students</div><div class="kpi-change up">↑ Strong base</div></div>
+        <div class="kpi-card c2" data-branch="cs"><div class="kpi-icon">💻</div><div class="kpi-label">Computer Science</div><div class="kpi-value">₹20.2L</div><div class="kpi-sub">54,923 students</div><div class="kpi-change flat">→ Skill-driven</div></div>
+      </div>
+      <div class="charts-row row-2">
+        <div class="chart-card glow1"><div class="card-header"><div><div class="card-title">Branch vs Average Package</div><div class="card-sub">Salary comparison across all branches</div></div></div><div class="chart-wrap tall"><canvas id="branchPkgChart"></canvas></div></div>
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">Student Distribution</div><div class="card-sub">Headcount by branch</div></div></div>
+          <div class="chart-wrap donut-wrap" style="height:220px;display:flex;align-items:center;justify-content:center;">
+            <canvas id="branchDonut2" style="max-height:220px;max-width:220px;"></canvas>
+            <div class="donut-center"><div class="dc-val">220K</div><div class="dc-label">Total</div></div>
+          </div>
+          <div class="legend-row"><div class="legend-item"><div class="legend-dot" style="background:#6c63ff"></div>CS — 54,923</div><div class="legend-item"><div class="legend-dot" style="background:#00c9a7"></div>EE — 55,438</div><div class="legend-item"><div class="legend-dot" style="background:#ffd166"></div>Mech — 54,913</div><div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div>Civil — 54,726</div></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="card-header"><div><div class="card-title">CGPA Distribution by Branch</div><div class="card-sub">Academic performance comparison</div></div><span class="card-badge badge-purple">Grouped</span></div>
+        <div class="chart-wrap tall"><canvas id="branchCgpaChart"></canvas></div>
+      </div>
+      <div class="insight-bar" style="margin-top:16px">
+        <span class="insight-icon">🔍</span>
+        <div class="insight-text"><strong>Branch Insight:</strong> All four branches show nearly identical average packages (within ₹0.2L). This confirms that <strong>individual skills and CGPA</strong> are far stronger determinants of salary than branch selection.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ SKILLS PAGE ═══════════════ -->
+    <div class="page" id="page-skills">
+      <div class="page-title">🧠 Skills Impact</div>
+      <div class="page-subtitle">How individual technical skills affect placement packages</div>
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="kpi-card c1"><div class="kpi-icon">🤖</div><div class="kpi-label">ML Advantage</div><div class="kpi-value">+₹6.04L</div><div class="kpi-sub">vs. no ML knowledge</div><div class="kpi-change up">↑ Strongest skill boost</div></div>
+        <div class="kpi-card c2"><div class="kpi-icon">🔢</div><div class="kpi-label">DSA Advantage</div><div class="kpi-value">+₹1.95L</div><div class="kpi-sub">vs. no DSA knowledge</div><div class="kpi-change up">↑ Interview essential</div></div>
+        <div class="kpi-card c5"><div class="kpi-icon">🌐</div><div class="kpi-label">JS Advantage</div><div class="kpi-value">+₹1.22L</div><div class="kpi-sub">vs. no JavaScript</div><div class="kpi-change up">↑ Frontend premium</div></div>
+      </div>
+      <div class="charts-row row-2">
+        <div class="chart-card glow2"><div class="card-header"><div><div class="card-title">With vs Without Skill</div><div class="card-sub">Avg salary (LPA) comparison</div></div><span class="card-badge badge-green">6 Skills</span></div><div class="chart-wrap tall"><canvas id="skillCompareChart"></canvas></div></div>
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">Salary Impact Ranking</div><div class="card-sub">Net uplift per skill (₹LPA)</div></div></div>
+          <div class="skill-list" id="skillList2" style="padding-top:8px"></div>
+          <div style="margin-top:18px;padding:12px 14px;background:rgba(255,107,107,.07);border:1px solid rgba(255,107,107,.2);border-radius:10px;">
+            <div style="font-size:11px;color:var(--accent3);font-weight:600;">⚠️ Low ROI Skills</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;">HTML (₹+0.05L) and CSS (₹−0.01L) show negligible salary impact. Breadth without depth is not rewarded.</div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-card"><div class="card-header"><div><div class="card-title">ML × CGPA Combined Effect</div><div class="card-sub">How skill + academics compound into salary</div></div><span class="card-badge badge-purple">Heatmap view</span></div><div class="chart-wrap tall"><canvas id="mlCgpaChart"></canvas></div></div>
+    </div>
+
+    <!-- ═══════════════ CGPA PAGE ═══════════════ -->
+    <div class="page" id="page-cgpa">
+      <div class="page-title">📈 CGPA Trends</div>
+      <div class="page-subtitle">Academic performance as a salary predictor</div>
+      <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi-card c4"><div class="kpi-icon">📉</div><div class="kpi-label">CGPA 0–5 Avg</div><div class="kpi-value">₹7.8L</div><div class="kpi-sub">Below threshold</div><div class="kpi-change down">↓ Critical gap</div></div>
+        <div class="kpi-card c2"><div class="kpi-icon">📈</div><div class="kpi-label">CGPA 5+ Avg</div><div class="kpi-value">₹32.7L</div><div class="kpi-sub">Above threshold</div><div class="kpi-change up">↑ 4× uplift</div></div>
+        <div class="kpi-card c1"><div class="kpi-icon">🎯</div><div class="kpi-label">CGPA 9–10 Avg</div><div class="kpi-value">₹32.6L</div><div class="kpi-sub">Top scorers</div><div class="kpi-change up">↑ Elite bracket</div></div>
+        <div class="kpi-card c3"><div class="kpi-icon">⚡</div><div class="kpi-label">Cliff at CGPA</div><div class="kpi-value">5.0</div><div class="kpi-sub">Threshold point</div><div class="kpi-change down">↓ 4× salary drop below</div></div>
+      </div>
+      <div class="charts-row row-2">
+        <div class="chart-card glow1"><div class="card-header"><div><div class="card-title">CGPA Bucket vs Avg Package</div><div class="card-sub">The dramatic cliff at 5.0</div></div><span class="card-badge badge-red">4× gap</span></div><div class="chart-wrap tall"><canvas id="cgpaFullChart"></canvas></div></div>
+        <div class="chart-card"><div class="card-header"><div><div class="card-title">CGPA Distribution</div><div class="card-sub">Where students cluster academically</div></div></div><div class="chart-wrap tall"><canvas id="cgpaDistChart"></canvas></div></div>
+      </div>
+      <div class="chart-card"><div class="card-header"><div><div class="card-title">CGPA × Branch</div><div class="card-sub">Academic performance per branch</div></div></div><div class="chart-wrap tall"><canvas id="cgpaBranchChart"></canvas></div></div>
+      <div class="insight-bar" style="margin-top:16px">
+        <span class="insight-icon">🚨</span>
+        <div class="insight-text"><strong>Critical Warning:</strong> The CGPA 5.0 cliff is the starkest finding in this dataset. Students just below this threshold earn <strong>₹7.8L avg</strong> while students just above earn <strong>₹32.7L avg</strong>. Improving CGPA from 4.9 → 5.1 is the highest-ROI academic intervention possible.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ PACKAGE DIST PAGE ═══════════════ -->
+    <div class="page" id="page-packages">
+      <div class="page-title">💰 Package Distribution</div>
+      <div class="page-subtitle">How salary offers are spread across the student population</div>
+      <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr)">
+        <div class="kpi-card c3"><div class="kpi-icon">📦</div><div class="kpi-label">&lt; ₹10L</div><div class="kpi-value">55,625</div><div class="kpi-sub">25.3% of batch</div></div>
+        <div class="kpi-card c4"><div class="kpi-icon">📦</div><div class="kpi-label">₹10–20L</div><div class="kpi-value">54,688</div><div class="kpi-sub">24.9% of batch</div></div>
+        <div class="kpi-card c2"><div class="kpi-icon">📦</div><div class="kpi-label">₹20–30L</div><div class="kpi-value">52,688</div><div class="kpi-sub">23.9% of batch</div></div>
+        <div class="kpi-card c1"><div class="kpi-icon">📦</div><div class="kpi-label">₹30–50L</div><div class="kpi-value">42,500</div><div class="kpi-sub">19.3% of batch</div></div>
+        <div class="kpi-card c5"><div class="kpi-icon">🌟</div><div class="kpi-label">₹50L+</div><div class="kpi-value">14,499</div><div class="kpi-sub">6.6% of batch</div></div>
+      </div>
+      <div class="charts-row row-2">
+        <div class="chart-card glow1"><div class="card-header"><div><div class="card-title">Package Range Histogram</div><div class="card-sub">Number of students per salary bracket</div></div></div><div class="chart-wrap tall"><canvas id="pkgHistChart"></canvas></div></div>
+        <div class="chart-card glow2"><div class="card-header"><div><div class="card-title">Cumulative Distribution (S-Curve)</div><div class="card-sub">% students placed at or below salary</div></div><span class="card-badge badge-purple">S-Curve</span></div><div class="chart-wrap tall"><canvas id="pkgSCurveChart"></canvas></div></div>
+      </div>
+      <div class="chart-card"><div class="card-header"><div><div class="card-title">Package Percentiles</div><div class="card-sub">P10, P25, P50, P75, P90 breakdown</div></div><span class="card-badge badge-green">Percentile View</span></div><div class="chart-wrap"><canvas id="percentileChart"></canvas></div></div>
+    </div>
+
+    <!-- ═══════════════ KEY FINDINGS PAGE ═══════════════ -->
+    <div class="page" id="page-findings">
+      <div class="page-title">✨ Key Findings</div>
+      <div class="page-subtitle">Top insights from 2,20,000 student placement records</div>
+      <div class="findings-grid">
+        <div class="finding-card" style="border-color:rgba(108,99,255,.3)">
+          <div class="finding-number" style="color:var(--accent1)">4×</div>
+          <div class="finding-title">The CGPA Cliff Effect</div>
+          <div class="finding-desc">Students with CGPA above 5.0 earn an average of ₹32.7L/year — exactly 4× more than those below 5.0 (₹7.8L avg). This is the single most impactful factor in placement outcomes, larger than branch, skills, or extracurriculars combined.</div>
+        </div>
+        <div class="finding-card" style="border-color:rgba(0,201,167,.3)">
+          <div class="finding-number" style="color:var(--accent2)">+35%</div>
+          <div class="finding-title">ML Knowledge Premium</div>
+          <div class="finding-desc">Students with Machine Learning skills earn ₹23.32L on average, versus ₹17.28L for those without — a ₹6.04L/year (35%) premium. Among all technical skills tracked, ML delivers the highest salary uplift by a wide margin.</div>
+        </div>
+        <div class="finding-card" style="border-color:rgba(255,209,102,.3)">
+          <div class="finding-number" style="color:var(--accent4)">₹0.2L</div>
+          <div class="finding-title">Branch Is Irrelevant</div>
+          <div class="finding-desc">All four branches — CS, Electrical, Mechanical, and Civil — have average packages within ₹0.2L of each other. Engineering discipline does not determine salary. What you know and how you perform academically matters far more.</div>
+        </div>
+        <div class="finding-card" style="border-color:rgba(255,107,107,.3)">
+          <div class="finding-number" style="color:var(--accent3)">≈0</div>
+          <div class="finding-title">Backlogs Don't Matter Much</div>
+          <div class="finding-desc">Students with 0 backlogs earn ₹20.28L avg, while those with 5 backlogs earn ₹20.31L — a ₹0.03L difference. Having academic backlogs has virtually no measurable impact on placement packages in this dataset.</div>
+        </div>
+        <div class="finding-card" style="border-color:rgba(78,205,196,.3)">
+          <div class="finding-number" style="color:var(--accent5)">+₹1.95L</div>
+          <div class="finding-title">DSA Is Interview Currency</div>
+          <div class="finding-desc">Data Structures & Algorithms practice has a measurable ₹1.95L salary premium. Notably, the uplift plateaus — those practicing 200–400 problems earn the most. Over-practice (400–500 problems) shows slightly diminishing returns.</div>
+        </div>
+        <div class="finding-card" style="border-color:rgba(255,209,102,.3)">
+          <div class="finding-number" style="color:var(--accent4)">28.4%</div>
+          <div class="finding-title">High-Salary Cluster</div>
+          <div class="finding-desc">Over 62,400 students (28.4% of the batch) landed packages above ₹30L. The distribution is bimodal: a large cluster at low packages and a significant tail at high packages, suggesting two distinct labor markets — mass recruitment vs. premium tech hiring.</div>
+        </div>
+      </div>
+      <div style="background:linear-gradient(135deg,rgba(108,99,255,.1),rgba(0,201,167,.07));border:1px solid rgba(108,99,255,.25);border-radius:var(--radius);padding:22px;">
+        <div style="font-size:16px;font-family:'Space Grotesk',sans-serif;font-weight:700;margin-bottom:10px;">🎯 The Optimal Student Profile</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px;">
+          <div style="background:rgba(0,0,0,.2);border-radius:10px;padding:14px;"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">ACADEMIC</div><div style="font-size:13px;font-weight:600;color:var(--accent2)">CGPA ≥ 5.0</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Clears the salary cliff</div></div>
+          <div style="background:rgba(0,0,0,.2);border-radius:10px;padding:14px;"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">TECHNICAL</div><div style="font-size:13px;font-weight:600;color:var(--accent1)">ML + DSA</div><div style="font-size:11px;color:var(--muted);margin-top:2px">+₹8L combined uplift</div></div>
+          <div style="background:rgba(0,0,0,.2);border-radius:10px;padding:14px;"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">OUTCOME</div><div style="font-size:13px;font-weight:600;color:var(--accent4)">₹32L+ avg</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Top placement bracket</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ SETTINGS PAGE ═══════════════ -->
+    <div class="page" id="page-settings">
+      <div class="page-title">⚙️ Settings</div>
+      <div class="page-subtitle">Dashboard preferences and data configuration</div>
+      <div class="settings-section">
+        <div class="settings-title">📊 Display Preferences</div>
+        <div class="setting-row"><div><div class="setting-label">Dark Mode</div><div class="setting-desc">Use dark theme across the dashboard</div></div><div class="toggle on" id="toggleDarkMode" onclick="toggleSetting(this,'darkMode')" title="Toggle dark mode"></div></div>
+        <div class="setting-row"><div><div class="setting-label">Animated Charts</div><div class="setting-desc">Enable chart entry animations</div></div><div class="toggle on" id="toggleAnimated" onclick="toggleSetting(this,'animatedCharts')"></div></div>
+        <div class="setting-row"><div><div class="setting-label">Show Tooltips</div><div class="setting-desc">Display data tooltips on hover</div></div><div class="toggle on" id="toggleTooltips" onclick="toggleSetting(this,'showTooltips')"></div></div>
+        <div class="setting-row"><div><div class="setting-label">Compact Layout</div><div class="setting-desc">Reduce card padding for denser view</div></div><div class="toggle" id="toggleCompact" onclick="toggleSetting(this,'compactLayout')"></div></div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-title">🔢 Data Settings</div>
+        <div class="setting-row"><div><div class="setting-label">Currency Display</div><div class="setting-desc">Format for package values</div></div>
+          <select class="select-input" id="currencySelect" onchange="setCurrency(this.value)">
+            <option value="INR">₹ INR (Lakhs)</option>
+            <option value="USD">$ USD</option>
+            <option value="EUR">€ EUR</option>
+          </select>
+        </div>
+        <div class="setting-row"><div><div class="setting-label">Academic Year</div><div class="setting-desc">Active dataset period</div></div>
+          <select class="select-input" id="yearSelect" onchange="changeYear(this.value)">
+            <option value="2025-26">2025–26 (Current)</option>
+            <option value="2024-25">2024–25</option>
+            <option value="2023-24">2023–24</option>
+          </select>
+        </div>
+        <div class="setting-row"><div><div class="setting-label">Default Branch Filter</div><div class="setting-desc">Pre-select a branch on page load</div></div>
+          <select class="select-input" id="defaultBranchSelect" onchange="setDefaultBranch(this.value)">
+            <option value="all">All Branches</option>
+            <option value="cs">Computer Science</option>
+            <option value="ee">Electrical</option>
+            <option value="me">Mechanical</option>
+            <option value="ce">Civil</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-title">🔔 Notifications</div>
+        <div class="setting-row"><div><div class="setting-label">Placement Alerts</div><div class="setting-desc">Notify on major placement milestones</div></div><div class="toggle on" id="togglePlacementAlerts" onclick="toggleSetting(this,'placementAlerts')"></div></div>
+        <div class="setting-row"><div><div class="setting-label">Weekly Reports</div><div class="setting-desc">Send summary emails every Monday</div></div><div class="toggle" id="toggleWeeklyReports" onclick="toggleSetting(this,'weeklyReports')"></div></div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-title">📁 Data & Export</div>
+        <div class="setting-row"><div><div class="setting-label">Export Dashboard Data</div><div class="setting-desc">Download all metrics as CSV</div></div><button class="btn btn-primary" onclick="exportData()">⬇ Export CSV</button></div>
+        <div class="setting-row"><div><div class="setting-label">Reset Filters</div><div class="setting-desc">Clear all active branch/year filters</div></div><button class="btn btn-outline" onclick="resetFilters()">↺ Reset</button></div>
+        <div class="setting-row"><div><div class="setting-label">Data Last Refreshed</div><div class="setting-desc">Source: Placement cell database</div></div><span style="font-size:12px;color:var(--muted)">June 2025 · 2,20,000 records</span></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* ─────────── Navigation ─────────── */
+const pageMap = {
+  dashboard: { title:'Placement Analytics', sub:'Engineering Placements · 2025–26 Batch · 4 Branches' },
+  students:  { title:'Students', sub:'Full roster of 2,20,000 placed students' },
+  branches:  { title:'Branches', sub:'Performance comparison across 4 engineering branches' },
+  skills:    { title:'Skills Impact', sub:'Technical skills and their salary effect' },
+  cgpa:      { title:'CGPA Trends', sub:'Academic performance as a salary predictor' },
+  packages:  { title:'Package Distribution', sub:'Salary spread across the 2025–26 batch' },
+  findings:  { title:'Key Findings', sub:'Top insights from placement data analysis' },
+  settings:  { title:'Settings', sub:'Dashboard preferences and configuration' }
+};
+
+let currentPage = 'dashboard';
+function navigate(pageId, navEl) {
+  // Deactivate all pages and nav items
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  // Activate target
+  document.getElementById('page-' + pageId).classList.add('active');
+  if (navEl) navEl.classList.add('active');
+  currentPage = pageId;
+  // Update header
+  document.getElementById('headerTitle').textContent = pageMap[pageId].title;
+  document.getElementById('headerSub').textContent   = pageMap[pageId].sub;
+  updateHeaderSubAnnotations();
+  // Close sidebar on mobile
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+  // Lazy-init page charts
+  initPageCharts(pageId);
+}
+
+/* ─────────── Sidebar ─────────── */
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+
+/* ─────────── Data ─────────── */
+const DATA = {
+  pkgDist:    { labels:['<10L','10–20L','20–30L','30–40L','40–50L','50L+'], values:[55625,54688,52688,24375,18125,14499] },
+  cgpa:       { labels:['CGPA 0–3','CGPA 3–5','CGPA 5–7','CGPA 7–9','CGPA 9–10'], values:[7.74,7.88,32.74,32.74,32.64] },
+  branch:     { labels:['Computer Science','Electrical','Mechanical','Civil'], values:[54923,55438,54913,54726] },
+  skills:     { labels:['ML','DSA','JavaScript','Python','HTML','CSS'], with_skill:[23.32,21.27,20.91,20.27,20.32,20.29], without_skill:[17.28,19.32,19.69,20.32,20.26,20.30] },
+  dsa:        { labels:['0–100','100–200','200–300','300–400','400–500'], values:[20.29,20.26,20.38,20.44,20.11] },
+  backlogs:   { labels:['0','1','2','3','4','5'], values:[20.28,20.23,20.25,20.48,20.23,20.31] },
+  activities: { labels:['In Coding Club','Not in Club','In College Fest','Not in Fest'], values:[20.30,20.29,20.34,20.25] }
+};
+
+const C = { purple:'#6c63ff', teal:'#00c9a7', yellow:'#ffd166', red:'#ff6b6b', cyan:'#4ecdc4', muted:'#8898b0', bg:'#111827', text:'#f0f4ff' };
+Chart.defaults.color = C.muted;
+Chart.defaults.borderColor = 'rgba(255,255,255,0.07)';
+Chart.defaults.font.family = 'Inter';
+const TP = { backgroundColor:'#1a2236', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, titleColor:'#f0f4ff', bodyColor:'#8898b0', padding:10, cornerRadius:8 };
+
+const chartRegistry = {};
+let ANIMATE = true;
+let TOOLTIPS_ENABLED = true;
+function mkChart(id, config) {
+  if (chartRegistry[id]) { chartRegistry[id].destroy(); }
+  const el = document.getElementById(id);
+  if (!el) return;
+  config.options = config.options || {};
+  config.options.animation = ANIMATE ? config.options.animation : false;
+  config.options.plugins = config.options.plugins || {};
+  if (config.options.plugins.tooltip) config.options.plugins.tooltip.enabled = TOOLTIPS_ENABLED;
+  chartRegistry[id] = new Chart(el, config);
+}
+function reRenderCurrentPage() {
+  if (currentPage === 'dashboard') { inited.delete('dashboard'); initPageCharts('dashboard'); initDashboard(); inited.add('dashboard'); }
+  else { inited.delete(currentPage); initPageCharts(currentPage); }
+}
+
+/* ─────────── Dashboard Charts (init on load) ─────────── */
+function initDashboard() {
+  mkChart('pkgDistChart', {
+    type:'bar', data:{ labels:DATA.pkgDist.labels, datasets:[{ label:'Students', data:DATA.pkgDist.values, backgroundColor:['rgba(255,107,107,.7)','rgba(255,209,102,.7)','rgba(0,201,167,.7)','rgba(108,99,255,.7)','rgba(78,205,196,.7)','rgba(108,99,255,.4)'], borderColor:[C.red,C.yellow,C.teal,C.purple,C.cyan,C.purple], borderWidth:1.5, borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.parsed.y.toLocaleString()} students`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>v>999?Math.round(v/1000)+'K':v,font:{size:10}}} } }
+  });
+
+  mkChart('cgpaChart', {
+    type:'bar', data:{ labels:DATA.cgpa.labels, datasets:[{ label:'Avg Package (LPA)', data:DATA.cgpa.values, backgroundColor:ctx => ctx.raw < 15 ? 'rgba(255,107,107,.7)':'rgba(0,201,167,.7)', borderColor:ctx => ctx.raw < 15 ? C.red:C.teal, borderWidth:1.5, borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(1)}L avg`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:10}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:0,suggestedMax:40} } }
+  });
+
+  mkChart('branchDonut', {
+    type:'doughnut', data:{ labels:DATA.branch.labels, datasets:[{ data:DATA.branch.values, backgroundColor:['rgba(108,99,255,.8)','rgba(0,201,167,.8)','rgba(255,209,102,.8)','rgba(255,107,107,.8)'], borderColor:[C.purple,C.teal,C.yellow,C.red], borderWidth:2, hoverOffset:6 }] },
+    options:{ responsive:true, maintainAspectRatio:true, cutout:'68%', plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.label.split(' ')[0]}: ${ctx.parsed.toLocaleString()}`}, ...TP } } }
+  });
+
+  mkChart('skillChart', {
+    type:'bar', data:{ labels:DATA.skills.labels, datasets:[{ label:'With Skill', data:DATA.skills.with_skill, backgroundColor:'rgba(0,201,167,.75)', borderColor:C.teal, borderWidth:1.5, borderRadius:5 },{ label:'Without Skill', data:DATA.skills.without_skill, backgroundColor:'rgba(255,107,107,.5)', borderColor:C.red, borderWidth:1.5, borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:true,labels:{font:{size:11},boxWidth:10}}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(2)}L`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:14,suggestedMax:26} } }
+  });
+
+  buildSkillList('skillList');
+
+  mkChart('dsaChart', {
+    type:'line', data:{ labels:DATA.dsa.labels, datasets:[{ label:'Avg Package (LPA)', data:DATA.dsa.values, borderColor:C.purple, backgroundColor:'rgba(108,99,255,.12)', borderWidth:2.5, pointRadius:5, pointBackgroundColor:C.purple, fill:true, tension:0.35 }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(2)}L`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:10}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:19,suggestedMax:21} } }
+  });
+
+  mkChart('backlogChart', {
+    type:'bar', data:{ labels:DATA.backlogs.labels, datasets:[{ label:'Avg Package (LPA)', data:DATA.backlogs.values, backgroundColor:'rgba(78,205,196,.65)', borderColor:C.cyan, borderWidth:1.5, borderRadius:5, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(2)}L`}, ...TP }}, scales:{ x:{grid:{display:false},title:{display:true,text:'# Backlogs',font:{size:10},color:C.muted}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:19.8,suggestedMax:20.8} } }
+  });
+
+  mkChart('activityChart', {
+    type:'bar', data:{ labels:DATA.activities.labels, datasets:[{ label:'Avg Package (LPA)', data:DATA.activities.values, backgroundColor:['rgba(108,99,255,.7)','rgba(108,99,255,.3)','rgba(255,209,102,.7)','rgba(255,209,102,.3)'], borderColor:[C.purple,C.purple,C.yellow,C.yellow], borderWidth:1.5, borderRadius:5, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, indexAxis:'y', plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.x.toFixed(2)}L`}, ...TP }}, scales:{ y:{grid:{display:false},ticks:{font:{size:11}}}, x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:19.8,suggestedMax:20.6} } }
+  });
+
+  // S-Curve
+  const sL=[],sV=[];
+  for(let i=2.5;i<=58;i+=1.5){ sL.push('₹'+i.toFixed(0)+'L'); const p=i<15?(i-2.5)/(15-2.5)*43:i<32?43+(i-15)/(32-15)*28:71+(i-32)/(58-32)*29; sV.push(Math.min(100,Math.round(p))); }
+  mkChart('sCurveChart', {
+    type:'line', data:{ labels:sL, datasets:[{ label:'% Students Placed', data:sV, borderColor:C.purple, backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,ctx.chart.height);g.addColorStop(0,'rgba(108,99,255,.3)');g.addColorStop(1,'rgba(108,99,255,.01)');return g;}, borderWidth:2.5, pointRadius:0, fill:true, tension:0.4 }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.parsed.y}% of students`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:10}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>v+'%',font:{size:10}},suggestedMin:0,suggestedMax:100} } }
+  });
+}
+
+/* ─────────── Skill List Builder ─────────── */
+function buildSkillList(elId) {
+  const skillData = [{skill:'ML',impact:6.04},{skill:'DSA',impact:1.95},{skill:'JavaScript',impact:1.22},{skill:'Python',impact:-0.05},{skill:'HTML',impact:0.05},{skill:'CSS',impact:-0.01}];
+  const maxImpact = 6.04;
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML = skillData.map(s=>`
+    <div class="skill-row">
+      <div class="skill-name">${s.skill}</div>
+      <div class="skill-bar-wrap"><div class="skill-bar ${s.impact>0.5?'positive':'neutral'}" style="width:${Math.max(4,Math.abs(s.impact)/maxImpact*100)}%"></div></div>
+      <div class="skill-delta ${s.impact>0.5?'up':'flat'}">${s.impact>0?'+':''}₹${s.impact.toFixed(1)}L</div>
+    </div>`).join('');
+}
+
+/* ─────────── Students Page ─────────── */
+const sampleStudents = [
+  {id:1,name:'Arjun Mehta',branch:'CS',cgpa:9.2,skills:'ML, DSA, Python',pkg:'₹52L',status:'dream'},
+  {id:2,name:'Priya Sharma',branch:'EE',cgpa:8.7,skills:'ML, JavaScript',pkg:'₹38L',status:'dream'},
+  {id:3,name:'Rohit Kumar',branch:'Mech',cgpa:7.9,skills:'DSA, Python',pkg:'₹28L',status:'placed'},
+  {id:4,name:'Sneha Patel',branch:'Civil',cgpa:8.1,skills:'Python, ML',pkg:'₹31L',status:'dream'},
+  {id:5,name:'Vikram Singh',branch:'CS',cgpa:6.4,skills:'HTML, CSS',pkg:'₹11L',status:'moderate'},
+  {id:6,name:'Anita Nair',branch:'EE',cgpa:9.0,skills:'ML, DSA, JS',pkg:'₹48L',status:'dream'},
+  {id:7,name:'Deepak Rajan',branch:'Mech',cgpa:5.2,skills:'DSA',pkg:'₹22L',status:'placed'},
+  {id:8,name:'Kavya Reddy',branch:'Civil',cgpa:7.5,skills:'Python, DSA',pkg:'₹26L',status:'placed'},
+  {id:9,name:'Suresh Iyer',branch:'CS',cgpa:4.8,skills:'HTML, CSS',pkg:'₹8L',status:'moderate'},
+  {id:10,name:'Meera Joshi',branch:'EE',cgpa:8.9,skills:'ML, Python',pkg:'₹41L',status:'dream'},
+  {id:11,name:'Arun Pillai',branch:'Mech',cgpa:6.8,skills:'JavaScript, DSA',pkg:'₹21L',status:'placed'},
+  {id:12,name:'Divya Menon',branch:'Civil',cgpa:9.1,skills:'ML, DSA, Python',pkg:'₹45L',status:'dream'},
+  {id:13,name:'Rajesh Gupta',branch:'CS',cgpa:3.9,skills:'HTML',pkg:'₹7L',status:'moderate'},
+  {id:14,name:'Lakshmi Rao',branch:'EE',cgpa:7.2,skills:'Python, ML',pkg:'₹29L',status:'placed'},
+  {id:15,name:'Karthik Nair',branch:'Mech',cgpa:8.5,skills:'ML, DSA',pkg:'₹35L',status:'dream'},
+  {id:16,name:'Pooja Verma',branch:'Civil',cgpa:5.8,skills:'Python',pkg:'₹19L',status:'placed'},
+  {id:17,name:'Sanjay Dubey',branch:'CS',cgpa:9.4,skills:'ML, DSA, JS, Python',pkg:'₹58L',status:'dream'},
+  {id:18,name:'Neha Chandra',branch:'EE',cgpa:4.5,skills:'CSS, HTML',pkg:'₹7L',status:'moderate'},
+  {id:19,name:'Prasad Murthy',branch:'Mech',cgpa:7.0,skills:'DSA, Python',pkg:'₹24L',status:'placed'},
+  {id:20,name:'Swati Kulkarni',branch:'Civil',cgpa:8.3,skills:'ML, JavaScript',pkg:'₹33L',status:'dream'},
+];
+
+let filteredStudents = [...sampleStudents];
+function renderStudents() {
+  const tbody = document.getElementById('studentsTbody');
+  if (!tbody) return;
+  tbody.innerHTML = filteredStudents.map(s=>`
+    <tr>
+      <td style="color:var(--muted)">${s.id}</td>
+      <td style="font-weight:500">${s.name}</td>
+      <td>${s.branch}</td>
+      <td style="color:${s.cgpa>=8?'var(--accent2)':s.cgpa>=6?'var(--accent4)':'var(--accent3)'};font-weight:600">${s.cgpa}</td>
+      <td style="color:var(--muted);font-size:11px">${s.skills}</td>
+      <td style="font-weight:700;color:var(--text)">${s.pkg}</td>
+      <td><span class="status-badge ${s.status==='dream'?'status-dream':s.status==='placed'?'status-placed':'status-moderate'}">${s.status==='dream'?'Dream Offer':s.status==='placed'?'Placed':'Moderate'}</span></td>
+    </tr>`).join('');
+  document.getElementById('studentCount').textContent = `Showing ${filteredStudents.length} of 20 sample students`;
+}
+
+function filterStudents() {
+  const q = document.getElementById('studentSearch').value.toLowerCase();
+  filteredStudents = sampleStudents.filter(s => {
+    const matchesQuery = s.name.toLowerCase().includes(q) || s.branch.toLowerCase().includes(q) || s.skills.toLowerCase().includes(q);
+    const matchesBranch = currentBranchFilter === 'all' || s.branch === BRANCH_CODE[currentBranchFilter];
+    return matchesQuery && matchesBranch;
+  });
+  renderStudents();
+}
+
+function initStudents() {
+  renderStudents();
+  mkChart('studentCgpaChart',{
+    type:'bar', data:{ labels:DATA.cgpa.labels, datasets:[{ label:'Avg Package', data:DATA.cgpa.values, backgroundColor:'rgba(108,99,255,.7)', borderColor:C.purple, borderWidth:1.5, borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(1)}L`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:10}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L'},suggestedMin:0,suggestedMax:40} } }
+  });
+  mkChart('skillAdoptionChart',{
+    type:'bar', data:{ labels:['ML','DSA','Python','JavaScript','HTML','CSS'], datasets:[{ label:'% with skill', data:[34,48,71,39,62,55], backgroundColor:'rgba(0,201,167,.7)', borderColor:C.teal, borderWidth:1.5, borderRadius:5, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.parsed.y}% of students`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>v+'%',font:{size:10}},suggestedMin:0,suggestedMax:100} } }
+  });
+}
+
+/* ─────────── Branches Page ─────────── */
+function initBranches() {
+  mkChart('branchPkgChart',{
+    type:'bar', data:{ labels:['Electrical','Mechanical','Civil','Computer Sci'], datasets:[{ label:'Avg Package (LPA)', data:[20.4,20.3,20.3,20.2], backgroundColor:['rgba(0,201,167,.75)','rgba(255,209,102,.75)','rgba(255,107,107,.75)','rgba(108,99,255,.75)'], borderColor:[C.teal,C.yellow,C.red,C.purple], borderWidth:1.5, borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(1)}L avg`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:19.5,suggestedMax:21.5} } }
+  });
+  mkChart('branchDonut2',{
+    type:'doughnut', data:{ labels:DATA.branch.labels, datasets:[{ data:DATA.branch.values, backgroundColor:['rgba(108,99,255,.8)','rgba(0,201,167,.8)','rgba(255,209,102,.8)','rgba(255,107,107,.8)'], borderColor:[C.purple,C.teal,C.yellow,C.red], borderWidth:2, hoverOffset:6 }] },
+    options:{ responsive:true, maintainAspectRatio:true, cutout:'68%', plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed.toLocaleString()}`}, ...TP } } }
+  });
+  mkChart('branchCgpaChart',{
+    type:'bar', data:{ labels:['CGPA 0–3','CGPA 3–5','CGPA 5–7','CGPA 7–9','CGPA 9–10'], datasets:[
+      { label:'CS', data:[7.6,7.7,32.5,32.6,32.5], backgroundColor:'rgba(108,99,255,.7)', borderColor:C.purple, borderWidth:1.5, borderRadius:4 },
+      { label:'EE', data:[7.9,8.0,33.0,33.1,33.0], backgroundColor:'rgba(0,201,167,.7)', borderColor:C.teal, borderWidth:1.5, borderRadius:4 },
+      { label:'Mech', data:[7.7,7.8,32.7,32.8,32.6], backgroundColor:'rgba(255,209,102,.7)', borderColor:C.yellow, borderWidth:1.5, borderRadius:4 },
+      { label:'Civil', data:[7.8,7.9,32.6,32.7,32.7], backgroundColor:'rgba(255,107,107,.7)', borderColor:C.red, borderWidth:1.5, borderRadius:4 }
+    ] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:true,labels:{font:{size:11},boxWidth:10}}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(1)}L`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:0,suggestedMax:40} } }
+  });
+}
+
+/* ─────────── Skills Page ─────────── */
+function initSkills() {
+  buildSkillList('skillList2');
+  mkChart('skillCompareChart',{
+    type:'bar', data:{ labels:DATA.skills.labels, datasets:[{ label:'With Skill', data:DATA.skills.with_skill, backgroundColor:'rgba(0,201,167,.75)', borderColor:C.teal, borderWidth:1.5, borderRadius:5 },{ label:'Without Skill', data:DATA.skills.without_skill, backgroundColor:'rgba(255,107,107,.5)', borderColor:C.red, borderWidth:1.5, borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:true,labels:{font:{size:11},boxWidth:10}}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(2)}L`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:14,suggestedMax:26} } }
+  });
+  mkChart('mlCgpaChart',{
+    type:'bar', data:{ labels:['CGPA <5, No ML','CGPA <5, + ML','CGPA 5–7, No ML','CGPA 5–7, + ML','CGPA >7, No ML','CGPA >7, + ML'], datasets:[{ label:'Avg Package (LPA)', data:[7.5,9.8,26.2,32.4,31.0,38.6], backgroundColor:['rgba(255,107,107,.6)','rgba(255,107,107,.9)','rgba(255,209,102,.6)','rgba(255,209,102,.9)','rgba(0,201,167,.6)','rgba(0,201,167,.9)'], borderColor:[C.red,C.red,C.yellow,C.yellow,C.teal,C.teal], borderWidth:1.5, borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(1)}L avg`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:10}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:0,suggestedMax:45} } }
+  });
+}
+
+/* ─────────── CGPA Page ─────────── */
+function initCgpa() {
+  mkChart('cgpaFullChart',{
+    type:'bar', data:{ labels:DATA.cgpa.labels, datasets:[{ label:'Avg Package (LPA)', data:DATA.cgpa.values, backgroundColor:ctx=>ctx.raw<15?'rgba(255,107,107,.7)':'rgba(0,201,167,.7)', borderColor:ctx=>ctx.raw<15?C.red:C.teal, borderWidth:1.5, borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(1)}L avg`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:0,suggestedMax:40} } }
+  });
+  mkChart('cgpaDistChart',{
+    type:'bar', data:{ labels:DATA.cgpa.labels, datasets:[{ label:'Students', data:[8800,35200,88000,74800,13200], backgroundColor:'rgba(108,99,255,.7)', borderColor:C.purple, borderWidth:1.5, borderRadius:5, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.parsed.y.toLocaleString()} students`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:10}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>v>999?Math.round(v/1000)+'K':v,font:{size:10}}} } }
+  });
+  mkChart('cgpaBranchChart',{
+    type:'bar', data:{ labels:DATA.cgpa.labels, datasets:[
+      { label:'CS', data:[7.6,7.7,32.5,32.6,32.5], backgroundColor:'rgba(108,99,255,.7)', borderColor:C.purple, borderWidth:1.5, borderRadius:4 },
+      { label:'EE', data:[7.9,8.0,33.0,33.1,33.0], backgroundColor:'rgba(0,201,167,.7)', borderColor:C.teal, borderWidth:1.5, borderRadius:4 },
+      { label:'Mech', data:[7.7,7.8,32.7,32.8,32.6], backgroundColor:'rgba(255,209,102,.7)', borderColor:C.yellow, borderWidth:1.5, borderRadius:4 },
+      { label:'Civil', data:[7.8,7.9,32.6,32.7,32.7], backgroundColor:'rgba(255,107,107,.7)', borderColor:C.red, borderWidth:1.5, borderRadius:4 }
+    ] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:true,labels:{font:{size:11},boxWidth:10}}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y.toFixed(1)}L`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:0,suggestedMax:40} } }
+  });
+}
+
+/* ─────────── Packages Page ─────────── */
+function initPackages() {
+  mkChart('pkgHistChart',{
+    type:'bar', data:{ labels:DATA.pkgDist.labels, datasets:[{ label:'Students', data:DATA.pkgDist.values, backgroundColor:['rgba(255,107,107,.75)','rgba(255,209,102,.75)','rgba(0,201,167,.75)','rgba(108,99,255,.75)','rgba(78,205,196,.75)','rgba(108,99,255,.4)'], borderColor:[C.red,C.yellow,C.teal,C.purple,C.cyan,C.purple], borderWidth:1.5, borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.parsed.y.toLocaleString()} students`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>v>999?Math.round(v/1000)+'K':v,font:{size:10}}} } }
+  });
+  const sL2=[],sV2=[];
+  for(let i=2.5;i<=58;i+=1.5){ sL2.push('₹'+i.toFixed(0)+'L'); const p=i<15?(i-2.5)/(15-2.5)*43:i<32?43+(i-15)/(32-15)*28:71+(i-32)/(58-32)*29; sV2.push(Math.min(100,Math.round(p))); }
+  mkChart('pkgSCurveChart',{
+    type:'line', data:{ labels:sL2, datasets:[{ label:'% Students', data:sV2, borderColor:C.teal, backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,ctx.chart.height);g.addColorStop(0,'rgba(0,201,167,.3)');g.addColorStop(1,'rgba(0,201,167,.01)');return g;}, borderWidth:2.5, pointRadius:0, fill:true, tension:0.4 }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ${ctx.parsed.y}% of students`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:10}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>v+'%',font:{size:10}},suggestedMin:0,suggestedMax:100} } }
+  });
+  mkChart('percentileChart',{
+    type:'bar', data:{ labels:['P10','P25','P50 (Median)','P75','P90'], datasets:[{ label:'Package (LPA)', data:[6.5,10.5,12.5,32.0,45.0], backgroundColor:['rgba(255,107,107,.7)','rgba(255,209,102,.7)','rgba(0,201,167,.7)','rgba(108,99,255,.7)','rgba(78,205,196,.7)'], borderColor:[C.red,C.yellow,C.teal,C.purple,C.cyan], borderWidth:1.5, borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{display:false}, tooltip:{ callbacks:{label:ctx=>` ₹${ctx.parsed.y}L`}, ...TP }}, scales:{ x:{grid:{display:false},ticks:{font:{size:11}}}, y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'₹'+v+'L',font:{size:10}},suggestedMin:0,suggestedMax:55} } }
+  });
+}
+
+/* ─────────── Lazy-init by page ─────────── */
+const inited = new Set();
+function initPageCharts(pageId) {
+  if (inited.has(pageId)) return;
+  inited.add(pageId);
+  if (pageId === 'students')  initStudents();
+  if (pageId === 'branches')  initBranches();
+  if (pageId === 'skills')    initSkills();
+  if (pageId === 'cgpa')      initCgpa();
+  if (pageId === 'packages')  initPackages();
+}
+
+/* ─────────── Toasts ─────────── */
+function showToast(msg) {
+  let container = document.getElementById('toastContainer');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toastContainer';
+    container.className = 'toast-container';
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  container.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, 2800);
+}
+
+/* ─────────── Currency conversion ─────────── */
+const CUR = { code: 'INR', symbol: '₹' };
+function wrapCurrencyAmounts(root) {
+  if (!root) return;
+  const regex = /([+\-−]?₹[+\-−]?\s?[\d,]+\.?\d*L)/g;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const p = node.parentNode;
+      if (!p || !p.tagName) return NodeFilter.FILTER_REJECT;
+      if (p.tagName === 'SCRIPT' || p.tagName === 'STYLE') return NodeFilter.FILTER_REJECT;
+      if (p.classList && p.classList.contains('cur-amt')) return NodeFilter.FILTER_REJECT;
+      regex.lastIndex = 0;
+      return regex.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  nodes.forEach(node => {
+    const text = node.nodeValue;
+    const frag = document.createDocumentFragment();
+    let lastIndex = 0, match;
+    regex.lastIndex = 0;
+    while ((match = regex.exec(text))) {
+      if (match.index > lastIndex) frag.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      const raw = match[0];
+      const neg = raw.indexOf('−') !== -1 || /^-/.test(raw.trim());
+      const numPart = raw.match(/[\d.]+/);
+      let val = numPart ? parseFloat(numPart[0]) : 0;
+      if (neg) val = -val;
+      const span = document.createElement('span');
+      span.className = 'cur-amt';
+      span.dataset.lpa = val;
+      span.dataset.raw = raw;
+      span.textContent = raw;
+      frag.appendChild(span);
+      lastIndex = match.index + raw.length;
+    }
+    if (lastIndex < text.length) frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+    node.parentNode.replaceChild(frag, node);
+  });
+}
+function fmtForeign(lpa) {
+  const inr = lpa * 100000;
+  const rate = CUR.code === 'USD' ? 0.012 : 0.011;
+  const val = inr * rate;
+  const sign = val < 0 ? '-' : '';
+  const abs = Math.abs(val);
+  const display = abs >= 1000 ? (abs / 1000).toFixed(1) + 'K' : abs.toFixed(abs < 10 ? 2 : 0);
+  return sign + CUR.symbol + display;
+}
+function applyCurrency() {
+  document.querySelectorAll('.cur-amt').forEach(el => {
+    const lpa = parseFloat(el.dataset.lpa);
+    el.textContent = CUR.code === 'INR' ? el.dataset.raw : fmtForeign(lpa);
+  });
+}
+function setCurrency(code) {
+  CUR.code = code;
+  CUR.symbol = code === 'USD' ? '$' : code === 'EUR' ? '€' : '₹';
+  applyCurrency();
+  try { localStorage.setItem('piq_currency', code); } catch (e) {}
+  showToast(`💱 Currency switched to ${code}${code === 'INR' ? ' (Lakhs)' : ' (approx. conversion)'}`);
+}
+
+/* ─────────── Academic year ─────────── */
+function changeYear(year) {
+  try { localStorage.setItem('piq_year', year); } catch (e) {}
+  updateHeaderSubAnnotations();
+  showToast(year === '2025-26'
+    ? '📅 Showing current 2025–26 dataset'
+    : `📅 Switched to ${year} view — archived snapshot label applied (live dataset retained)`);
+}
+function updateHeaderSubAnnotations() {
+  const year = (() => { try { return localStorage.getItem('piq_year'); } catch (e) { return null; } })() || '2025-26';
+  const branchVal = document.getElementById('branchFilter') ? document.getElementById('branchFilter').value : 'all';
+  let sub = pageMap[currentPage].sub;
+  const bits = [];
+  if (year !== '2025-26') bits.push(`Year: ${year} (archived)`);
+  if (branchVal !== 'all') bits.push(`Branch: ${BRANCH_LABELS[branchVal]}`);
+  if (bits.length) sub += ' · ' + bits.join(' · ');
+  document.getElementById('headerSub').textContent = sub;
+}
+
+/* ─────────── Branch filter ─────────── */
+const BRANCH_STATS = {
+  all: { students: '2,20,000', studentsSub: 'Across 4 branches', avgPkg: '₹20.3L', mlAdv: '+35%', above30: '28.4%', badge: '2,20,000' },
+  cs:  { students: '54,923',  studentsSub: 'Computer Science cohort', avgPkg: '₹20.2L', mlAdv: '+34%', above30: '27.9%', badge: '54,923' },
+  ee:  { students: '55,438',  studentsSub: 'Electrical cohort',       avgPkg: '₹20.4L', mlAdv: '+36%', above30: '28.8%', badge: '55,438' },
+  me:  { students: '54,913',  studentsSub: 'Mechanical cohort',       avgPkg: '₹20.3L', mlAdv: '+35%', above30: '28.3%', badge: '54,913' },
+  ce:  { students: '54,726',  studentsSub: 'Civil cohort',            avgPkg: '₹20.3L', mlAdv: '+35%', above30: '28.1%', badge: '54,726' }
+};
+const BRANCH_LABELS = { all: 'All Branches', cs: 'Computer Science', ee: 'Electrical', me: 'Mechanical', ce: 'Civil' };
+const BRANCH_CODE = { cs: 'CS', ee: 'EE', me: 'Mech', ce: 'Civil' };
+
+function applyFilter() {
+  const val = document.getElementById('branchFilter').value;
+  const s = BRANCH_STATS[val];
+
+  // Live badge
+  document.querySelector('.live-badge').innerHTML = `<div class="live-dot"></div> ${s.badge} Students`;
+
+  // Dashboard KPIs
+  const tEl = document.getElementById('kpiTotalStudents');
+  if (tEl) { tEl.textContent = s.students; document.getElementById('kpiTotalStudentsSub').textContent = s.studentsSub; }
+  const pEl = document.getElementById('kpiAvgPackage');
+  if (pEl) pEl.textContent = s.avgPkg;
+  const mEl = document.getElementById('kpiMlAdvantage');
+  if (mEl) mEl.textContent = s.mlAdv;
+  const aEl = document.getElementById('kpiAbove30');
+  if (aEl) aEl.textContent = s.above30;
+
+  // Students page stat row
+  const stEl = document.getElementById('statTotalStudents');
+  if (stEl) stEl.textContent = s.students;
+  const saEl = document.getElementById('statAvgPackage');
+  if (saEl) saEl.textContent = s.avgPkg;
+
+  // Re-wrap & reformat any currency text just written
+  wrapCurrencyAmounts(document.querySelector('main.content'));
+  applyCurrency();
+
+  // Highlight Branches-page KPI cards
+  document.querySelectorAll('#page-branches .kpi-card[data-branch]').forEach(card => {
+    card.classList.remove('branch-active', 'branch-dim');
+    if (val !== 'all') card.classList.add(card.dataset.branch === val ? 'branch-active' : 'branch-dim');
+  });
+
+  // Dim non-matching rows in dashboard Branch Performance table
+  document.querySelectorAll('#page-dashboard .branch-table tr[data-branch]').forEach(tr => {
+    tr.style.opacity = (val === 'all' || tr.dataset.branch === val) ? '1' : '.35';
+  });
+
+  // Filter the Students roster too
+  currentBranchFilter = val;
+  filterStudents();
+
+  updateHeaderSubAnnotations();
+  try { localStorage.setItem('piq_branch_filter', val); } catch (e) {}
+  showToast(`🏗️ Filtered to ${BRANCH_LABELS[val]}`);
+}
+
+function setDefaultBranch(val) {
+  try { localStorage.setItem('piq_default_branch', val); } catch (e) {}
+  document.getElementById('branchFilter').value = val;
+  applyFilter();
+  showToast(`⭐ Default branch saved: ${BRANCH_LABELS[val]} — applied now`);
+}
+
+function resetFilters() {
+  document.getElementById('branchFilter').value = 'all';
+  const dsel = document.getElementById('defaultBranchSelect');
+  if (dsel) dsel.value = 'all';
+  try { localStorage.removeItem('piq_branch_filter'); localStorage.removeItem('piq_default_branch'); } catch (e) {}
+  applyFilter();
+}
+
+function exportData() {
+  const val = document.getElementById('branchFilter').value;
+  const s = BRANCH_STATS[val];
+  const rows = [
+    ['Metric', 'Value'],
+    ['Branch Filter', BRANCH_LABELS[val]],
+    ['Total Students', s.students],
+    ['Avg Package', s.avgPkg],
+    ['Highest Package', '₹58L'],
+    ['Above 30L', s.above30],
+    ['ML Advantage', s.mlAdv],
+    ['Currency Setting', CUR.code],
+    ['Exported At', new Date().toLocaleString()]
+  ];
+  const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = `PlacementIQ_Export_${val}.csv`;
+  a.click();
+  showToast('⬇ CSV exported successfully');
+}
+
+/* ─────────── Settings toggles ─────────── */
+const SETTING_LABELS = {
+  darkMode: 'Dark mode', animatedCharts: 'Chart animations', showTooltips: 'Tooltips',
+  compactLayout: 'Compact layout', placementAlerts: 'Placement alerts', weeklyReports: 'Weekly reports'
+};
+function applyTheme(isDark) {
+  document.body.classList.toggle('light', !isDark);
+}
+function toggleSetting(el, key) {
+  el.classList.toggle('on');
+  const isOn = el.classList.contains('on');
+  try { localStorage.setItem('piq_' + key, isOn ? '1' : '0'); } catch (e) {}
+  showToast(`${isOn ? '✅' : '◻️'} ${SETTING_LABELS[key] || key} ${isOn ? 'enabled' : 'disabled'}`);
+  if (key === 'darkMode') applyTheme(isOn);
+  if (key === 'compactLayout') document.body.classList.toggle('compact', isOn);
+  if (key === 'animatedCharts') { ANIMATE = isOn; reRenderCurrentPage(); }
+  if (key === 'showTooltips') { TOOLTIPS_ENABLED = isOn; reRenderCurrentPage(); }
+}
+
+/* ─────────── Students roster branch filter (used by filterStudents) ─────────── */
+let currentBranchFilter = 'all';
+
+/* ─────────── Restore persisted settings on load ─────────── */
+function restoreSettingsOnLoad() {
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+
+  if (get('piq_darkMode') === '0') { document.getElementById('toggleDarkMode').classList.remove('on'); applyTheme(false); }
+  if (get('piq_animatedCharts') === '0') { document.getElementById('toggleAnimated').classList.remove('on'); ANIMATE = false; }
+  if (get('piq_showTooltips') === '0') { document.getElementById('toggleTooltips').classList.remove('on'); TOOLTIPS_ENABLED = false; }
+  if (get('piq_compactLayout') === '1') { document.getElementById('toggleCompact').classList.add('on'); document.body.classList.add('compact'); }
+  if (get('piq_placementAlerts') === '0') document.getElementById('togglePlacementAlerts').classList.remove('on');
+  if (get('piq_weeklyReports') === '1') document.getElementById('toggleWeeklyReports').classList.add('on');
+
+  const currency = get('piq_currency');
+  if (currency && currency !== 'INR') {
+    CUR.code = currency; CUR.symbol = currency === 'USD' ? '$' : '€';
+    document.getElementById('currencySelect').value = currency;
+  }
+  const year = get('piq_year');
+  if (year) document.getElementById('yearSelect').value = year;
+
+  const defaultBranch = get('piq_default_branch');
+  if (defaultBranch) document.getElementById('defaultBranchSelect').value = defaultBranch;
+
+  const branchFilterSaved = get('piq_branch_filter') || defaultBranch;
+  if (branchFilterSaved && branchFilterSaved !== 'all') {
+    document.getElementById('branchFilter').value = branchFilterSaved;
+  }
+}
+
+/* ─────────── Init ─────────── */
+wrapCurrencyAmounts(document.querySelector('main.content'));
+restoreSettingsOnLoad();
+if (CUR.code !== 'INR') applyCurrency();
+inited.add('dashboard');
+initDashboard();
+if (document.getElementById('branchFilter').value !== 'all') applyFilter();
+</script>
+</body>
+</html>
